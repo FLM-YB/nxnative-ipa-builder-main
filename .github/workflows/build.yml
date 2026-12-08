@@ -169,21 +169,25 @@ jobs:
           )
  
           def validate_package(path):
-              with path.open("rb") as f:
-                  magic = f.read(4)
- 
               suffix = path.suffix.lower()
- 
+
+              with path.open("rb") as f:
+                  if suffix in (".xci", ".xcz"):
+                      f.seek(0x100)
+                      magic = f.read(4)
+                  else:
+                      magic = f.read(4)
+
               if suffix in (".nsp", ".nsz") and magic != b"PFS0":
                   raise SystemExit(
                       f"Invalid {suffix} package signature: {path.name}"
                   )
- 
+
               if suffix in (".xci", ".xcz") and magic != b"HEAD":
                   raise SystemExit(
                       f"Invalid {suffix} package signature: {path.name}"
                   )
- 
+
           def add_package(source, label):
               target = game_dir / source.name
  
@@ -208,7 +212,9 @@ jobs:
                   return
  
               with source.open("rb") as f:
-                  signature = f.read(8)
+                  signature = f.read(4)
+                  f.seek(0x100)
+                  xci_signature = f.read(4)
  
               is_rar = any(
                   signature.startswith(magic)
@@ -252,9 +258,9 @@ jobs:
                       "checking as a direct package."
                   )
  
-                  if signature[:4] == b"PFS0":
+                  if signature == b"PFS0":
                       extension = ".nsp"
-                  elif signature[:4] == b"HEAD":
+                  elif xci_signature == b"HEAD":
                       extension = ".xci"
                   else:
                       raise SystemExit(
